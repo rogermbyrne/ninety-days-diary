@@ -2,6 +2,8 @@
 
 A mobile-first training diary (PWA) for Roger Byrne's 90-day winter training programme, 21 December 2026 to 20 March 2027.
 
+Live: https://rogermbyrne.github.io/ninety-days-diary/
+
 Week 1 starts Monday 21 December 2026. Each week is a Monday–Sunday checklist: easy runs, indoor rides with live watt targets from Working FTP (default 240 W), strength on Wednesday and Friday, and rest days. Missed or shortened sessions are never treated as failures.
 
 - React + TypeScript + Vite + Tailwind CSS + Lucide + Recharts
@@ -23,4 +25,6 @@ npm run build     # TypeScript check + production build into dist/
 npm run preview   # serve the production build
 ```
 
-Serve `dist/` as a static site. All paths are relative (`base: './'`), so it can be hosted from a subdirectory.
+Serve `dist/` as a static site. All paths are relative (`base: './'`), so the app works from the GitHub Pages subdirectory `/ninety-days-diary/`.
+
+The `docs/` folder holds the built site served by GitHub Pages (`main` branch, `/docs`). Deploy: `npm run build`, copy `dist/` into `docs/` (keep `docs/.nojekyll`), commit and push.

@@ -21,6 +21,7 @@ function serviceWorker(): Plugin {
 }
 
 export default defineConfig({
+  // Relative base so GitHub Pages can serve the app from /ninety-days-diary/.
   base: './',
   plugins: [react(), serviceWorker()],
   build: { target: 'es2019', chunkSizeWarningLimit: 900 },

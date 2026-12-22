@@ -14,6 +14,12 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => undefined)
+    // Keep the worker inside the GitHub Pages subdirectory, even if the URL has no trailing slash.
+    const root = new URL(window.location.href)
+    if (!root.pathname.endsWith('/')) {
+      const last = root.pathname.split('/').pop() ?? ''
+      root.pathname = last.includes('.') ? root.pathname.slice(0, root.pathname.lastIndexOf('/') + 1) : `${root.pathname}/`
+    }
+    navigator.serviceWorker.register(new URL('sw.js', root), { scope: root.pathname }).catch(() => undefined)
   })
 }
