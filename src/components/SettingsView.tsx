@@ -115,8 +115,8 @@ export function SettingsView({ diary, onToast, ftpFocus }: { diary: Diary; onToa
 
       <SectionTitle>Put it on your home screen</SectionTitle>
       <Card className="p-4 text-sm text-ink/80">
-        <p className="flex gap-2"><Share className="mt-0.5 shrink-0 text-leaf" size={18} /> In Safari, tap the <strong>Share</strong> button, then <strong>Add to Home Screen</strong>. The diary then opens full-screen like an app and works offline.</p>
-        <p className="mt-2 flex gap-2"><Info className="mt-0.5 shrink-0 text-leaf" size={18} /> Always open it the same way so you see the same saved data.</p>
+        <p className="flex gap-2"><Share className="mt-0.5 shrink-0 text-leaf" size={18} /><span>In Safari, tap the <strong>Share</strong> button, then <strong>Add to Home Screen</strong>. The diary then opens full-screen like an app and works offline.</span></p>
+        <p className="mt-2 flex gap-2"><Info className="mt-0.5 shrink-0 text-leaf" size={18} /><span>Always open it the same way so you see the same saved data.</span></p>
       </Card>
 
       <p className="mt-8 mb-4 text-center text-xs text-ink/50">90 Days · No ads, no tracking, no account.</p>
