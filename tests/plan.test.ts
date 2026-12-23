@@ -3,6 +3,7 @@ import {
   ALL_SESSIONS, CYCLING, MOUNJARO_START, PROGRAMME_END, PROGRAMME_START,
   GLUTE_BRIDGE, STRENGTH_TEMPLATE, TOTAL_WEEKS, TRAINING_SESSIONS, WEEKS, strengthSummary, strengthTemplateFor, weekForDate,
 } from '../src/lib/plan'
+import { strengthLogsFor } from '../src/lib/strengthLog'
 
 describe('programme plan', () => {
   it('covers 13 Monday-start weeks from 21 Dec 2026 to 20 Mar 2027', () => {
@@ -62,10 +63,34 @@ describe('programme plan', () => {
     ])
     expect(GLUTE_BRIDGE.id).toBe('glute-bridge')
     expect(GLUTE_BRIDGE.id).not.toBe('rdl')
-    expect(strengthTemplateFor('2026-12-23').map((e) => e.id)).toEqual(['squat', 'glute-bridge', 'lunge', 'calf'])
+    expect(strengthTemplateFor('2026-12-23').map((e) => `${e.name} ${e.sets}×${e.reps}`)).toEqual([
+      'Barbell squats 2×8',
+      'Romanian deadlifts 2×8',
+      'Reverse lunges 2×8 per leg',
+      'Calf raises 2×15',
+    ])
+    expect(strengthTemplateFor('2026-12-25').map((e) => e.id)).toEqual(['squat', 'glute-bridge', 'lunge', 'calf'])
     expect(strengthTemplateFor('2027-03-19').some((e) => e.id === 'rdl')).toBe(false)
-    expect(strengthSummary('2026-12-23')).toBe('Squats, glute bridges, reverse lunges, calf raises · 2–3 RIR')
-    expect(strengthSummary('2026-12-23')).not.toMatch(/RDL|deadlift/i)
+    expect(strengthSummary('2026-12-23')).toBe('Squats, Romanian deadlifts, reverse lunges, calf raises · 2–3 RIR')
+    expect(strengthSummary('2026-12-25')).toBe('Squats, glute bridges, reverse lunges, calf raises · 2–3 RIR')
+    expect(strengthSummary('2026-12-25')).not.toMatch(/RDL|deadlift/i)
+  })
+
+  it('shows Romanian deadlifts when Wednesday strength was ticked with no saved details', () => {
+    const logs = strengthLogsFor('2026-12-23', undefined, { rdl: 55, 'glute-bridge': 8 })
+    expect(logs.map((row) => row.id)).toEqual(['squat', 'rdl', 'lunge', 'calf'])
+    expect(logs.find((row) => row.id === 'rdl')).toMatchObject({
+      name: 'Romanian deadlifts',
+      sets: [{ weightKg: 55, reps: 8, rir: 2 }, { weightKg: 55, reps: 8, rir: 2 }],
+    })
+    expect(logs.some((row) => row.id === 'glute-bridge')).toBe(false)
+  })
+
+  it('leaves glute bridge values already saved for Wednesday and does not drop them', () => {
+    const saved = [{ id: 'glute-bridge', name: 'Glute bridges', sets: [{ reps: 12, rir: 2 }, { reps: 10, rir: 3 }] }]
+    const logs = strengthLogsFor('2026-12-23', saved, {})
+    expect(logs.find((row) => row.id === 'rdl')?.name).toBe('Romanian deadlifts')
+    expect(logs.find((row) => row.id === 'glute-bridge')).toEqual(saved[0])
   })
 
   it('has unique session ids and training sessions exclude rest days', () => {

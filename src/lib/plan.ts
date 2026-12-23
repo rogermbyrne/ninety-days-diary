@@ -52,7 +52,7 @@ export interface StrengthExercise {
 }
 
 /** Strength sessions from this date use glute bridges instead of Romanian deadlifts. */
-export const GLUTE_BRIDGE_FROM: ISODate = '2026-12-23'
+export const GLUTE_BRIDGE_FROM: ISODate = '2026-12-25'
 
 export const ROMANIAN_DEADLIFT: StrengthExercise = {
   id: 'rdl', name: 'Romanian deadlifts', sets: 2, reps: '8', notes: '2–3 RIR; never to failure', kind: 'lower',
@@ -78,11 +78,11 @@ export function strengthTemplateFor(date: ISODate): StrengthExercise[] {
 }
 
 export function strengthSummary(date: ISODate): string {
-  const hinge = date >= GLUTE_BRIDGE_FROM ? 'glute bridges' : 'RDLs'
+  const hinge = date >= GLUTE_BRIDGE_FROM ? 'glute bridges' : 'Romanian deadlifts'
   return `Squats, ${hinge}, reverse lunges, calf raises · 2–3 RIR`
 }
 
-/** Current planned template, from the first remaining strength session onward. */
+/** Template from the glute-bridge switch date onward. Earlier strength days still use Romanian deadlifts. */
 export const STRENGTH_TEMPLATE: StrengthExercise[] = strengthTemplateFor(GLUTE_BRIDGE_FROM)
 
 /** Exercises that may still appear in saved logs after a plan change. */

@@ -9,7 +9,7 @@ Week 1 starts Monday 21 December 2026. Each week is a Monday–Sunday checklist:
 - React + TypeScript + Vite + Tailwind CSS + Lucide + Recharts
 - Data is stored only in the browser (localStorage) on the device. No backend, no account, no tracking. On iPhone, Safari, a link opened inside another app, and the home-screen app keep separate copies. Use the home-screen icon, and Export / Import in Settings to move a diary between them.
 - Working FTP is editable in Settings or from the header. Dec/Jan easy rides use 50–65%, February Z2 uses 60–70%, February Thursday tempo uses 75–80%, March tempo uses 75–85%. The opening 45-minute ride is 5 min warm-up, 35 min easy aerobic, 5 min cool-down.
-- Strength logger: barbell squats, glute bridges, reverse lunges and calf raises, 2–3 RIR, with last-used weights remembered. Glute bridges start as bodyweight, and a weight is optional. Optional upper-body push/pull exercises can be added. Earlier Romanian deadlift logs stay in the saved history.
+- Strength logger: barbell squats, reverse lunges and calf raises, plus Romanian deadlifts on 23 December and glute bridges from 25 December, 2–3 RIR, with last-used weights remembered. Glute bridges start as bodyweight, and a weight is optional. Optional upper-body push/pull exercises can be added. Saved exercise logs stay as they were recorded.
 - Weekly review: body weight, soreness, energy, protein target 140–170 g, hip/ankle notes, and Mounjaro notes from 2 January 2027.
 - Charts: weekly cycling minutes (planned vs actual), body weight trend from about 104 kg, and session completion.
 - Export / import a JSON backup from Settings.

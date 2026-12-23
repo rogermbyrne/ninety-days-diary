@@ -4,47 +4,24 @@ import type { Part } from '../lib/activities'
 import { formatLong } from '../lib/dates'
 import {
   KNOWN_STRENGTH, OPTIONAL_UPPER, REST_HINT, RUN_HINT, SESSION_BY_ID, STRENGTH_HINT,
-  rideFor, strengthTemplateFor, type StrengthExercise,
+  rideFor, type StrengthExercise,
 } from '../lib/plan'
 import { isPartDone, partialLabel, shorterThanPlan, statusOf } from '../lib/stats'
+import { blankStrengthLog, plannedExercises, strengthLogsFor } from '../lib/strengthLog'
 import type { Comfort, Effort, Entry, StrengthExerciseLog } from '../lib/storage'
 import type { Diary } from '../lib/useDiary'
 import { StatusPill } from './ui'
 
 function exercisePlan(diary: Diary, date: string): StrengthExercise[] {
-  return [
-    ...strengthTemplateFor(date),
-    ...(diary.data.includeUpper ? OPTIONAL_UPPER : []),
-    ...diary.data.customExercises.map((c) => ({
-      id: c.id, name: c.name, sets: 2, reps: '8', notes: 'Optional upper body; 2–3 RIR', optional: true, kind: c.kind,
-    })),
-  ]
+  return plannedExercises(date, diary.data.includeUpper, diary.data.customExercises)
 }
 
 function blankLog(diary: Diary, ex: StrengthExercise): StrengthExerciseLog {
-  // Only this exercise's own last weight. A remembered deadlift weight must never fill glute bridges.
-  const remembered = diary.data.lastWeights[ex.id]
-  return {
-    id: ex.id,
-    name: ex.name,
-    sets: Array.from({ length: ex.sets }, () => ({
-      weightKg: remembered,
-      reps: Number.parseInt(ex.reps, 10) || undefined,
-      rir: 2,
-    })),
-  }
+  return blankStrengthLog(ex, diary.data.lastWeights)
 }
 
 function defaultLogs(diary: Diary, date: string, existing?: StrengthExerciseLog[]): StrengthExerciseLog[] {
-  const planned = exercisePlan(diary, date)
-  if (!existing?.length) return planned.map((ex) => blankLog(diary, ex))
-  const byId = new Map(existing.map((row) => [row.id, row]))
-  const merged = planned.map((ex) => byId.get(ex.id) ?? blankLog(diary, ex))
-  // Keep anything already logged that is no longer in the plan, including Romanian deadlifts.
-  for (const row of existing) {
-    if (!merged.some((m) => m.id === row.id)) merged.push(row)
-  }
-  return merged
+  return strengthLogsFor(date, existing, diary.data.lastWeights, diary.data.includeUpper, diary.data.customExercises)
 }
 
 function loggedRow(row: StrengthExerciseLog): boolean {
