@@ -2,7 +2,7 @@ import { Bike, Check, Dumbbell, Footprints, Moon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Part } from '../lib/activities'
 import { formatLong, formatShort } from '../lib/dates'
-import { rideFor, type Session } from '../lib/plan'
+import { rideFor, strengthSummary, type Session } from '../lib/plan'
 import { isPartDone, partialLabel, partStatus, shorterThanPlan, statusOf, type Status } from '../lib/stats'
 import type { AppData } from '../lib/storage'
 
@@ -161,7 +161,7 @@ export function SessionCard({ session, data, today, ftp, onToggle, onOpen }: {
           today={today}
           part="strength"
           title="Strength"
-          detail="Squats, RDLs, reverse lunges, calf raises · 2–3 RIR"
+          detail={strengthSummary(session.date)}
           onToggle={() => onToggle('strength')}
         />
         <div className="flex flex-wrap items-center gap-1 px-1">

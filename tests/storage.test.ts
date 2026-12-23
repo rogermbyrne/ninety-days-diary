@@ -84,6 +84,34 @@ describe('storage', () => {
     expect(parsed.entries['w1-fri'].completed).toBe(false)
     expect(parsed.entries['w1-fri'].runKm).toBe(5)
     expect(parsed.entries['w1-fri'].strength?.[0].sets[0].weightKg).toBe(50)
+    expect(parsed.entries['w1-fri'].strength?.[0].id).toBe('rdl')
+    expect(parsed.entries['w1-fri'].strength?.[0].name).toBe('Romanian deadlifts')
+  })
+
+  it('imports an old backup that logged Romanian deadlifts without rewriting that exercise', () => {
+    const parsed = validateData({
+      app: 'ninety-days',
+      data: {
+        version: 1,
+        workingFtp: 240,
+        entries: {
+          'w1-wed': {
+            completed: false,
+            runDone: true,
+            strengthDone: false,
+            strength: [
+              { id: 'squat', name: 'Barbell squats', sets: [{ weightKg: 40, reps: 8, rir: 2 }] },
+              { id: 'rdl', name: 'Romanian deadlifts', sets: [{ weightKg: 55, reps: 8, rir: 3 }] },
+            ],
+          },
+        },
+        lastWeights: { squat: 40, rdl: 55 },
+      },
+    })
+    expect(parsed.entries['w1-wed'].strength?.map((row) => row.id)).toEqual(['squat', 'rdl'])
+    expect(parsed.lastWeights.rdl).toBe(55)
+    expect(parsed.lastWeights['glute-bridge']).toBeUndefined()
+    expect(parsed.entries['w1-wed'].strengthDone).toBe(false)
   })
 
   it('does not treat a failed load as an empty diary that can be saved over', () => {

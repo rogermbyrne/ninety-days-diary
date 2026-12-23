@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ALL_SESSIONS, CYCLING, MOUNJARO_START, PROGRAMME_END, PROGRAMME_START,
-  STRENGTH_TEMPLATE, TOTAL_WEEKS, TRAINING_SESSIONS, WEEKS, weekForDate,
+  GLUTE_BRIDGE, STRENGTH_TEMPLATE, TOTAL_WEEKS, TRAINING_SESSIONS, WEEKS, strengthSummary, strengthTemplateFor, weekForDate,
 } from '../src/lib/plan'
 
 describe('programme plan', () => {
@@ -56,10 +56,16 @@ describe('programme plan', () => {
   it('preloads the strength template', () => {
     expect(STRENGTH_TEMPLATE.map((e) => `${e.name} ${e.sets}×${e.reps}`)).toEqual([
       'Barbell squats 2×8',
-      'Romanian deadlifts 2×8',
+      'Glute bridges 2×12',
       'Reverse lunges 2×8 per leg',
       'Calf raises 2×15',
     ])
+    expect(GLUTE_BRIDGE.id).toBe('glute-bridge')
+    expect(GLUTE_BRIDGE.id).not.toBe('rdl')
+    expect(strengthTemplateFor('2026-12-23').map((e) => e.id)).toEqual(['squat', 'glute-bridge', 'lunge', 'calf'])
+    expect(strengthTemplateFor('2027-03-19').some((e) => e.id === 'rdl')).toBe(false)
+    expect(strengthSummary('2026-12-23')).toBe('Squats, glute bridges, reverse lunges, calf raises · 2–3 RIR')
+    expect(strengthSummary('2026-12-23')).not.toMatch(/RDL|deadlift/i)
   })
 
   it('has unique session ids and training sessions exclude rest days', () => {

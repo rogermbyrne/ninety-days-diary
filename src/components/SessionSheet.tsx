@@ -3,17 +3,17 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Part } from '../lib/activities'
 import { formatLong } from '../lib/dates'
 import {
-  OPTIONAL_UPPER, REST_HINT, RUN_HINT, SESSION_BY_ID, STRENGTH_HINT, STRENGTH_TEMPLATE,
-  rideFor, type StrengthExercise,
+  KNOWN_STRENGTH, OPTIONAL_UPPER, REST_HINT, RUN_HINT, SESSION_BY_ID, STRENGTH_HINT,
+  rideFor, strengthTemplateFor, type StrengthExercise,
 } from '../lib/plan'
 import { isPartDone, partialLabel, shorterThanPlan, statusOf } from '../lib/stats'
 import type { Comfort, Effort, Entry, StrengthExerciseLog } from '../lib/storage'
 import type { Diary } from '../lib/useDiary'
 import { StatusPill } from './ui'
 
-function exercisePlan(diary: Diary): StrengthExercise[] {
+function exercisePlan(diary: Diary, date: string): StrengthExercise[] {
   return [
-    ...STRENGTH_TEMPLATE,
+    ...strengthTemplateFor(date),
     ...(diary.data.includeUpper ? OPTIONAL_UPPER : []),
     ...diary.data.customExercises.map((c) => ({
       id: c.id, name: c.name, sets: 2, reps: '8', notes: 'Optional upper body; 2–3 RIR', optional: true, kind: c.kind,
@@ -22,32 +22,39 @@ function exercisePlan(diary: Diary): StrengthExercise[] {
 }
 
 function blankLog(diary: Diary, ex: StrengthExercise): StrengthExerciseLog {
+  // Only this exercise's own last weight. A remembered deadlift weight must never fill glute bridges.
+  const remembered = diary.data.lastWeights[ex.id]
   return {
     id: ex.id,
     name: ex.name,
     sets: Array.from({ length: ex.sets }, () => ({
-      weightKg: diary.data.lastWeights[ex.id],
+      weightKg: remembered,
       reps: Number.parseInt(ex.reps, 10) || undefined,
       rir: 2,
     })),
   }
 }
 
-function defaultLogs(diary: Diary, existing?: StrengthExerciseLog[]): StrengthExerciseLog[] {
-  const planned = exercisePlan(diary)
+function defaultLogs(diary: Diary, date: string, existing?: StrengthExerciseLog[]): StrengthExerciseLog[] {
+  const planned = exercisePlan(diary, date)
   if (!existing?.length) return planned.map((ex) => blankLog(diary, ex))
   const byId = new Map(existing.map((row) => [row.id, row]))
   const merged = planned.map((ex) => byId.get(ex.id) ?? blankLog(diary, ex))
+  // Keep anything already logged that is no longer in the plan, including Romanian deadlifts.
   for (const row of existing) {
     if (!merged.some((m) => m.id === row.id)) merged.push(row)
   }
   return merged
 }
 
-function syncOptionalLogs(diary: Diary, rows: StrengthExerciseLog[]): StrengthExerciseLog[] {
-  const planned = exercisePlan(diary)
+function loggedRow(row: StrengthExerciseLog): boolean {
+  return row.sets.some((set) => set.weightKg !== undefined || set.reps !== undefined || set.rir !== undefined)
+}
+
+function syncOptionalLogs(diary: Diary, date: string, rows: StrengthExerciseLog[]): StrengthExerciseLog[] {
+  const planned = exercisePlan(diary, date)
   const plannedIds = new Set(planned.map((ex) => ex.id))
-  const kept = rows.filter((row) => plannedIds.has(row.id) || row.sets.some((set) => set.weightKg !== undefined))
+  const kept = rows.filter((row) => plannedIds.has(row.id) || loggedRow(row))
   const next = [...kept]
   for (const ex of planned) {
     if (!next.some((row) => row.id === ex.id)) next.push(blankLog(diary, ex))
@@ -71,11 +78,11 @@ export function SessionSheet({ id, diary, today, onClose }: { id: string; diary:
   const [notes, setNotes] = useState(e?.notes ?? '')
   const [runNotes, setRunNotes] = useState(e?.runNotes ?? e?.notes ?? '')
   const [strengthNotes, setStrengthNotes] = useState(e?.strengthNotes ?? '')
-  const [strength, setStrength] = useState<StrengthExerciseLog[]>(() => defaultLogs(diary, e?.strength))
+  const [strength, setStrength] = useState<StrengthExerciseLog[]>(() => defaultLogs(diary, s.date, e?.strength))
   useEffect(() => {
     if (!s.hasStrength) return
-    setStrength((rows) => syncOptionalLogs(diary, rows))
-  }, [diary.data.includeUpper, diary.data.customExercises, s.hasStrength]) // eslint-disable-line react-hooks/exhaustive-deps
+    setStrength((rows) => syncOptionalLogs(diary, s.date, rows))
+  }, [diary.data.includeUpper, diary.data.customExercises, s.hasStrength, s.date]) // eslint-disable-line react-hooks/exhaustive-deps
   const [customName, setCustomName] = useState('')
   const [customKind, setCustomKind] = useState<'push' | 'pull'>('push')
   const [err, setErr] = useState<string | null>(null)
@@ -326,7 +333,7 @@ export function SessionSheet({ id, diary, today, onClose }: { id: string; diary:
                       <p className="font-semibold text-forest">{ex.name}</p>
                       <p className="text-xs text-ink/55">
                         {(() => {
-                          const plan = [...STRENGTH_TEMPLATE, ...OPTIONAL_UPPER].find((p) => p.id === ex.id)
+                          const plan = [...KNOWN_STRENGTH, ...OPTIONAL_UPPER].find((p) => p.id === ex.id)
                           return plan ? `${plan.sets} × ${plan.reps} · ${plan.notes}` : 'Optional · 2–3 RIR'
                         })()}
                       </p>
@@ -334,7 +341,7 @@ export function SessionSheet({ id, diary, today, onClose }: { id: string; diary:
                       {ex.sets.map((set, si) => (
                         <div key={si} className="mt-2 grid grid-cols-3 gap-2">
                           <label className="text-xs text-ink/60">kg
-                            <input inputMode="decimal" value={set.weightKg ?? ''} onChange={(ev) => {
+                            <input inputMode="decimal" placeholder={ex.id === 'glute-bridge' ? 'optional' : undefined} value={set.weightKg ?? ''} onChange={(ev) => {
                               const v = ev.target.value
                               setStrength((rows) => rows.map((r, i) => i !== ei ? r : { ...r, sets: r.sets.map((st, j) => j !== si ? st : { ...st, weightKg: v === '' ? undefined : Number(v.replace(',', '.')) }) }))
                             }} className="mt-1 h-11 w-full rounded-xl border border-ink/15 px-2" />

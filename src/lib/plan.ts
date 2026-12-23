@@ -51,12 +51,42 @@ export interface StrengthExercise {
   kind?: 'lower' | 'push' | 'pull'
 }
 
-export const STRENGTH_TEMPLATE: StrengthExercise[] = [
-  { id: 'squat', name: 'Barbell squats', sets: 2, reps: '8', notes: 'Light, manageable resistance; 2–3 RIR; prioritise technique', kind: 'lower' },
-  { id: 'rdl', name: 'Romanian deadlifts', sets: 2, reps: '8', notes: '2–3 RIR; never to failure', kind: 'lower' },
-  { id: 'lunge', name: 'Reverse lunges', sets: 2, reps: '8 per leg', notes: '2–3 RIR; watch hip/ankle', kind: 'lower' },
-  { id: 'calf', name: 'Calf raises', sets: 2, reps: '15', notes: 'Controlled tempo', kind: 'lower' },
-]
+/** Strength sessions from this date use glute bridges instead of Romanian deadlifts. */
+export const GLUTE_BRIDGE_FROM: ISODate = '2026-12-23'
+
+export const ROMANIAN_DEADLIFT: StrengthExercise = {
+  id: 'rdl', name: 'Romanian deadlifts', sets: 2, reps: '8', notes: '2–3 RIR; never to failure', kind: 'lower',
+}
+
+export const GLUTE_BRIDGE: StrengthExercise = {
+  id: 'glute-bridge',
+  name: 'Glute bridges',
+  sets: 2,
+  reps: '12',
+  notes: 'Bodyweight to start. Heels a bit further from the hips to work the hamstrings. Pause 1 second at the top. 2–3 RIR, never to failure. Weight is optional.',
+  kind: 'lower',
+}
+
+const SQUAT: StrengthExercise = { id: 'squat', name: 'Barbell squats', sets: 2, reps: '8', notes: 'Light, manageable resistance; 2–3 RIR; prioritise technique', kind: 'lower' }
+const LUNGE: StrengthExercise = { id: 'lunge', name: 'Reverse lunges', sets: 2, reps: '8 per leg', notes: '2–3 RIR; watch hip/ankle', kind: 'lower' }
+const CALF: StrengthExercise = { id: 'calf', name: 'Calf raises', sets: 2, reps: '15', notes: 'Controlled tempo', kind: 'lower' }
+
+/** Planned lower-body work for a session date. Earlier dates keep the original deadlift. */
+export function strengthTemplateFor(date: ISODate): StrengthExercise[] {
+  const hinge = date >= GLUTE_BRIDGE_FROM ? GLUTE_BRIDGE : ROMANIAN_DEADLIFT
+  return [SQUAT, hinge, LUNGE, CALF]
+}
+
+export function strengthSummary(date: ISODate): string {
+  const hinge = date >= GLUTE_BRIDGE_FROM ? 'glute bridges' : 'RDLs'
+  return `Squats, ${hinge}, reverse lunges, calf raises · 2–3 RIR`
+}
+
+/** Current planned template, from the first remaining strength session onward. */
+export const STRENGTH_TEMPLATE: StrengthExercise[] = strengthTemplateFor(GLUTE_BRIDGE_FROM)
+
+/** Exercises that may still appear in saved logs after a plan change. */
+export const KNOWN_STRENGTH: StrengthExercise[] = [SQUAT, ROMANIAN_DEADLIFT, GLUTE_BRIDGE, LUNGE, CALF]
 
 export const OPTIONAL_UPPER: StrengthExercise[] = [
   { id: 'push', name: 'Push-ups or dumbbell press', sets: 2, reps: '8', notes: 'Optional upper-body push; 2–3 RIR', optional: true, kind: 'push' },

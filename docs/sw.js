@@ -1,6 +1,6 @@
 /* 90 Days service worker: offline support after first visit. */
-const CACHE = 'ninety-days-mxzy6koz'
-const PRECACHE = ["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","favicon.svg","assets/index-BKRWZiJm.css","assets/index-BXLcRtZV.js"]
+const CACHE = 'ninety-days-my0b3r2q'
+const PRECACHE = ["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","favicon.svg","assets/index-BKRWZiJm.css","assets/index-k-k-GG7W.js"]
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
