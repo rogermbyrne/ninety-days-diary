@@ -1,12 +1,13 @@
 import { CheckCircle2, Plus, Undo2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Part } from '../lib/activities'
 import { formatLong } from '../lib/dates'
 import {
   OPTIONAL_UPPER, REST_HINT, RUN_HINT, SESSION_BY_ID, STRENGTH_HINT, STRENGTH_TEMPLATE,
   rideFor, type StrengthExercise,
 } from '../lib/plan'
-import { shorterThanPlan, statusOf } from '../lib/stats'
-import type { Comfort, Effort, StrengthExerciseLog } from '../lib/storage'
+import { isPartDone, partialLabel, shorterThanPlan, statusOf } from '../lib/stats'
+import type { Comfort, Effort, Entry, StrengthExerciseLog } from '../lib/storage'
 import type { Diary } from '../lib/useDiary'
 import { StatusPill } from './ui'
 
@@ -37,14 +38,12 @@ function defaultLogs(diary: Diary, existing?: StrengthExerciseLog[]): StrengthEx
   if (!existing?.length) return planned.map((ex) => blankLog(diary, ex))
   const byId = new Map(existing.map((row) => [row.id, row]))
   const merged = planned.map((ex) => byId.get(ex.id) ?? blankLog(diary, ex))
-  // Keep any previously logged exercise that is no longer in the current plan.
   for (const row of existing) {
     if (!merged.some((m) => m.id === row.id)) merged.push(row)
   }
   return merged
 }
 
-/** Add or drop optional exercises without wiping weights already typed in this sheet. */
 function syncOptionalLogs(diary: Diary, rows: StrengthExerciseLog[]): StrengthExerciseLog[] {
   const planned = exercisePlan(diary)
   const plannedIds = new Set(planned.map((ex) => ex.id))
@@ -60,7 +59,7 @@ export function SessionSheet({ id, diary, today, onClose }: { id: string; diary:
   const s = SESSION_BY_ID[id]
   const e = diary.data.entries[id]
   const status = statusOf(s, diary.data, today)
-  const done = status === 'completed'
+  const combined = s.kind === 'run-strength'
   const ride = rideFor(s, diary.data.workingFtp)
   const [rideMin, setRideMin] = useState(e?.rideMin !== undefined ? String(e.rideMin) : s.plannedMin ? String(s.plannedMin) : '')
   const [watts, setWatts] = useState(e?.avgWatts !== undefined ? String(e.avgWatts) : '')
@@ -70,6 +69,8 @@ export function SessionSheet({ id, diary, today, onClose }: { id: string; diary:
   const [hip, setHip] = useState<Comfort | undefined>(e?.hipComfort)
   const [ankle, setAnkle] = useState<Comfort | undefined>(e?.ankleComfort)
   const [notes, setNotes] = useState(e?.notes ?? '')
+  const [runNotes, setRunNotes] = useState(e?.runNotes ?? e?.notes ?? '')
+  const [strengthNotes, setStrengthNotes] = useState(e?.strengthNotes ?? '')
   const [strength, setStrength] = useState<StrengthExerciseLog[]>(() => defaultLogs(diary, e?.strength))
   useEffect(() => {
     if (!s.hasStrength) return
@@ -78,7 +79,7 @@ export function SessionSheet({ id, diary, today, onClose }: { id: string; diary:
   const [customName, setCustomName] = useState('')
   const [customKind, setCustomKind] = useState<'push' | 'pull'>('push')
   const [err, setErr] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
+  const [saved, setSaved] = useState<string | null>(null)
   const panel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -95,7 +96,34 @@ export function SessionSheet({ id, diary, today, onClose }: { id: string; diary:
     return Number.isFinite(n) ? n : NaN
   }
 
-  const parse = (): { ok: true; patch: Parameters<Diary['setEntry']>[1] } | { ok: false; msg: string } => {
+  const flash = (label: string) => {
+    setSaved(label)
+    window.setTimeout(() => setSaved(null), 1600)
+  }
+
+  const runPatch = (): { ok: true; patch: Partial<Entry> } | { ok: false; msg: string } => {
+    const kmVal = parseNum(runKm)
+    if (kmVal !== undefined && (!Number.isFinite(kmVal) || kmVal < 0 || kmVal > 50)) {
+      return { ok: false, msg: 'Run distance should be between 0 and 50 km.' }
+    }
+    return {
+      ok: true,
+      patch: {
+        runKm: kmVal,
+        runEffort: effort,
+        hipComfort: hip,
+        ankleComfort: ankle,
+        runNotes: runNotes.trim() ? runNotes : undefined,
+      },
+    }
+  }
+
+  const strengthPatch = (): Partial<Entry> => ({
+    strength,
+    strengthNotes: strengthNotes.trim() ? strengthNotes : undefined,
+  })
+
+  const sessionPatch = (): { ok: true; patch: Partial<Entry> } | { ok: false; msg: string } => {
     const rideVal = parseNum(rideMin)
     const wattVal = parseNum(watts)
     const hrVal = parseNum(hr)
@@ -105,7 +133,7 @@ export function SessionSheet({ id, diary, today, onClose }: { id: string; diary:
     }
     if (wattVal !== undefined && (!Number.isFinite(wattVal) || wattVal < 0 || wattVal > 800)) return { ok: false, msg: 'Average watts look out of range.' }
     if (hrVal !== undefined && (!Number.isFinite(hrVal) || hrVal < 0 || hrVal > 230)) return { ok: false, msg: 'Average heart rate looks out of range.' }
-    if ((s.kind === 'run' || s.kind === 'run-strength') && kmVal !== undefined && (!Number.isFinite(kmVal) || kmVal < 0 || kmVal > 50)) {
+    if (s.kind === 'run' && kmVal !== undefined && (!Number.isFinite(kmVal) || kmVal < 0 || kmVal > 50)) {
       return { ok: false, msg: 'Run distance should be between 0 and 50 km.' }
     }
     return {
@@ -114,27 +142,45 @@ export function SessionSheet({ id, diary, today, onClose }: { id: string; diary:
         rideMin: s.kind === 'ride' ? rideVal : undefined,
         avgWatts: s.kind === 'ride' ? wattVal : undefined,
         avgHr: s.kind === 'ride' ? hrVal : undefined,
-        runKm: s.kind === 'run' || s.kind === 'run-strength' ? kmVal : undefined,
-        runEffort: s.kind === 'run' || s.kind === 'run-strength' ? effort : undefined,
-        hipComfort: hip,
-        ankleComfort: ankle,
+        runKm: s.kind === 'run' ? kmVal : undefined,
+        runEffort: s.kind === 'run' ? effort : undefined,
+        hipComfort: s.isRest ? undefined : hip,
+        ankleComfort: s.isRest ? undefined : ankle,
         notes: notes.trim() ? notes : undefined,
-        strength: s.hasStrength ? strength : undefined,
       },
     }
   }
 
-  const save = (thenComplete = false) => {
-    const r = parse()
+  const savePart = (part: Part, thenComplete = false) => {
+    if (part === 'run') {
+      const r = runPatch()
+      if (!r.ok) { setErr(r.msg); return }
+      setErr(null)
+      diary.setEntry(id, r.patch)
+      if (thenComplete) diary.complete(id, 'run')
+      flash('run')
+      return
+    }
+    if (part === 'strength') {
+      setErr(null)
+      diary.setEntry(id, strengthPatch())
+      if (thenComplete) diary.complete(id, 'strength')
+      flash('strength')
+      return
+    }
+    const r = sessionPatch()
     if (!r.ok) { setErr(r.msg); return }
     setErr(null)
     diary.setEntry(id, r.patch)
-    if (thenComplete) diary.complete(id)
-    setSaved(true)
-    window.setTimeout(() => setSaved(false), 1600)
+    if (thenComplete) diary.complete(id, 'session')
+    flash('session')
   }
 
   const short = shorterThanPlan(s, e)
+  const partial = partialLabel(s, diary.data)
+  const runDone = combined && isPartDone(diary.data, id, 'run')
+  const strengthDone = combined && isPartDone(diary.data, id, 'strength')
+  const done = status === 'completed'
 
   return (
     <div className="anim-fade fixed inset-0 z-40 flex items-end justify-center bg-ink/50" onClick={onClose}>
@@ -152,7 +198,7 @@ export function SessionSheet({ id, diary, today, onClose }: { id: string; diary:
               <X size={22} />
             </button>
           </div>
-          <div className="mt-2"><StatusPill status={status} /></div>
+          <div className="mt-2"><StatusPill status={partial ? 'partial' : status} text={partial ?? undefined} /></div>
         </div>
 
         <div className="px-5 pb-8">
@@ -167,23 +213,41 @@ export function SessionSheet({ id, diary, today, onClose }: { id: string; diary:
               <p className="mt-2 text-ink/70">{ride.rpe}. {ride.hint}</p>
             </div>
           )}
-          {(s.kind === 'run' || s.kind === 'run-strength') && <p className="mt-2 text-sm text-ink/70">{RUN_HINT}</p>}
+          {(s.kind === 'run' || combined) && <p className="mt-2 text-sm text-ink/70">{RUN_HINT}</p>}
           {s.hasStrength && <p className="mt-2 text-sm text-ink/70">{STRENGTH_HINT}</p>}
           {s.isRest && <p className="mt-2 text-sm text-ink/70">{REST_HINT}</p>}
 
-          {done ? (
+          {combined ? (
+            <div className="mt-4 space-y-4">
+              <PartComplete
+                done={!!runDone}
+                doneLabel="Run ticked off."
+                actionLabel="Mark run complete"
+                short={short}
+                onComplete={() => savePart('run', true)}
+                onUndo={() => diary.uncomplete(id, 'run')}
+              />
+              <PartComplete
+                done={!!strengthDone}
+                doneLabel="Strength ticked off."
+                actionLabel="Mark strength complete"
+                onComplete={() => savePart('strength', true)}
+                onUndo={() => diary.uncomplete(id, 'strength')}
+              />
+            </div>
+          ) : done ? (
             <div className="mt-4 flex items-center gap-3 rounded-2xl bg-sage p-4">
               <CheckCircle2 className="anim-pop shrink-0 text-leaf" size={32} />
               <div className="flex-1">
                 <p className="font-semibold text-forest">Ticked off. Nice work.</p>
                 {short && <p className="text-sm text-forest/70">{short}. That still counts.</p>}
               </div>
-              <button type="button" onClick={() => diary.uncomplete(id)} className="flex min-h-[44px] items-center gap-1 rounded-xl bg-white px-3 text-sm font-semibold text-forest">
+              <button type="button" onClick={() => diary.uncomplete(id, 'session')} className="flex min-h-[44px] items-center gap-1 rounded-xl bg-white px-3 text-sm font-semibold text-forest">
                 <Undo2 size={16} /> Undo
               </button>
             </div>
           ) : (
-            <button type="button" onClick={() => save(true)} className="mt-4 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-leaf text-lg font-bold text-white shadow-soft">
+            <button type="button" onClick={() => savePart('session', true)} className="mt-4 flex min-h-[60px] w-full items-center justify-center gap-2 rounded-2xl bg-leaf text-lg font-bold text-white shadow-soft">
               <CheckCircle2 size={24} /> {s.isRest ? 'Mark rest day' : 'Mark complete'}
             </button>
           )}
@@ -209,13 +273,14 @@ export function SessionSheet({ id, diary, today, onClose }: { id: string; diary:
               </>
             )}
 
-            {(s.kind === 'run' || s.kind === 'run-strength') && (
-              <>
+            {(s.kind === 'run' || combined) && (
+              <div className={combined ? 'rounded-2xl bg-white p-3 ring-1 ring-ink/10' : undefined}>
+                {combined && <h3 className="mb-3 text-sm font-semibold text-forest">Run log</h3>}
                 <Field label="Actual run distance (km)" htmlFor="km">
                   <input id="km" inputMode="decimal" value={runKm} onChange={(ev) => setRunKm(ev.target.value)}
                     className="h-12 w-full rounded-xl border border-ink/15 bg-white px-3 text-lg font-bold" />
                 </Field>
-                <div>
+                <div className="mt-4">
                   <span className="mb-1.5 block text-sm font-semibold text-forest">How did the run feel?</span>
                   <div className="grid grid-cols-3 gap-2">
                     {(['easy', 'moderate', 'hard'] as Effort[]).map((d) => (
@@ -226,7 +291,24 @@ export function SessionSheet({ id, diary, today, onClose }: { id: string; diary:
                     ))}
                   </div>
                 </div>
-              </>
+                {combined && (
+                  <>
+                    <div className="mt-4 grid grid-cols-2 gap-3">
+                      <ComfortPicker label="Hip comfort" value={hip} onChange={setHip} />
+                      <ComfortPicker label="Ankle comfort" value={ankle} onChange={setAnkle} />
+                    </div>
+                    <div className="mt-4">
+                      <Field label="Run notes" htmlFor="runNotes">
+                        <textarea id="runNotes" rows={3} value={runNotes} onChange={(ev) => setRunNotes(ev.target.value)} placeholder="How the run felt…"
+                          className="w-full rounded-xl border border-ink/15 bg-paper p-3" />
+                      </Field>
+                    </div>
+                    <button type="button" onClick={() => savePart('run')} className="mt-4 min-h-[48px] w-full rounded-2xl bg-forest font-bold text-white">
+                      {saved === 'run' ? 'Run saved' : 'Save run details'}
+                    </button>
+                  </>
+                )}
+              </div>
             )}
 
             {s.hasStrength && (
@@ -293,30 +375,76 @@ export function SessionSheet({ id, diary, today, onClose }: { id: string; diary:
                     <Plus size={16} /> Add exercise
                   </button>
                 </div>
+                {combined && (
+                  <>
+                    <div className="mt-4">
+                      <Field label="Strength notes" htmlFor="strengthNotes">
+                        <textarea id="strengthNotes" rows={3} value={strengthNotes} onChange={(ev) => setStrengthNotes(ev.target.value)} placeholder="Weights, form, anything worth remembering…"
+                          className="w-full rounded-xl border border-ink/15 bg-white p-3" />
+                      </Field>
+                    </div>
+                    <button type="button" onClick={() => savePart('strength')} className="mt-4 min-h-[48px] w-full rounded-2xl bg-forest font-bold text-white">
+                      {saved === 'strength' ? 'Strength saved' : 'Save strength details'}
+                    </button>
+                  </>
+                )}
               </div>
             )}
 
-            {!s.isRest && (
+            {!s.isRest && !combined && (
               <div className="grid grid-cols-2 gap-3">
                 <ComfortPicker label="Hip comfort" value={hip} onChange={setHip} />
                 <ComfortPicker label="Ankle comfort" value={ankle} onChange={setAnkle} />
               </div>
             )}
 
-            <Field label="Notes" htmlFor="notes">
-              <textarea id="notes" rows={3} value={notes} onChange={(ev) => setNotes(ev.target.value)} placeholder="How it felt, Zwift route, anything worth remembering…"
-                className="w-full rounded-xl border border-ink/15 bg-white p-3" />
-            </Field>
+            {!combined && (
+              <Field label="Notes" htmlFor="notes">
+                <textarea id="notes" rows={3} value={notes} onChange={(ev) => setNotes(ev.target.value)} placeholder="How it felt, Zwift route, anything worth remembering…"
+                  className="w-full rounded-xl border border-ink/15 bg-white p-3" />
+              </Field>
+            )}
           </div>
 
           {err && <p role="alert" className="mt-4 rounded-xl bg-amber-soft p-3 text-sm font-medium text-amber-ink">{err}</p>}
 
-          <button type="button" onClick={() => save(false)} className="mt-6 min-h-[56px] w-full rounded-2xl bg-forest text-lg font-bold text-white">
-            {saved ? 'Saved' : 'Save details'}
-          </button>
+          {!combined && (
+            <button type="button" onClick={() => savePart('session')} className="mt-6 min-h-[56px] w-full rounded-2xl bg-forest text-lg font-bold text-white">
+              {saved === 'session' ? 'Saved' : 'Save details'}
+            </button>
+          )}
         </div>
       </div>
     </div>
+  )
+}
+
+function PartComplete({ done, doneLabel, actionLabel, short, onComplete, onUndo }: {
+  done: boolean
+  doneLabel: string
+  actionLabel: string
+  short?: string | null
+  onComplete: () => void
+  onUndo: () => void
+}) {
+  if (done) {
+    return (
+      <div className="flex items-center gap-3 rounded-2xl bg-sage p-4">
+        <CheckCircle2 className="anim-pop shrink-0 text-leaf" size={28} />
+        <div className="flex-1">
+          <p className="font-semibold text-forest">{doneLabel}</p>
+          {short && <p className="text-sm text-forest/70">{short}. That still counts.</p>}
+        </div>
+        <button type="button" onClick={onUndo} className="flex min-h-[44px] items-center gap-1 rounded-xl bg-white px-3 text-sm font-semibold text-forest">
+          <Undo2 size={16} /> Undo
+        </button>
+      </div>
+    )
+  }
+  return (
+    <button type="button" onClick={onComplete} className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-leaf text-base font-bold text-white shadow-soft">
+      <CheckCircle2 size={22} /> {actionLabel}
+    </button>
   )
 }
 

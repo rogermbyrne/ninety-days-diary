@@ -3,7 +3,8 @@ import { daysBetween, formatLong, formatRange } from '../lib/dates'
 import {
   MOUNJARO_HINT, MOUNJARO_START, PROGRAMME_END, PROGRAMME_START, WEEK_BY_NUMBER, weekForDate,
 } from '../lib/plan'
-import { computeStats, missedSessions } from '../lib/stats'
+import { isHomeScreenApp } from '../lib/storage'
+import { computeStats, missedActivities } from '../lib/stats'
 import type { Diary } from '../lib/useDiary'
 import { Card, SessionCard } from './ui'
 
@@ -26,7 +27,8 @@ export function TodayView({ diary, today, onOpen, onGoPlan, onEditFtp }: {
   const stats = computeStats(data, today)
   const weekNum = weekForDate(today)
   const week = WEEK_BY_NUMBER[weekNum]
-  const missed = missedSessions(data, today)
+  const missed = missedActivities(data, today)
+  const homeScreen = isHomeScreenApp()
   const message = MESSAGES[(daysBetween('2026-01-01', today) % MESSAGES.length + MESSAGES.length) % MESSAGES.length]
   const beforeStart = today < PROGRAMME_START
   const afterEnd = today > PROGRAMME_END
@@ -75,13 +77,13 @@ export function TodayView({ diary, today, onOpen, onGoPlan, onEditFtp }: {
         <div className="flex flex-col gap-3">
           {week.sessions.map((s) => (
             <SessionCard key={s.id} session={s} data={data} today={today} ftp={data.workingFtp}
-              onToggle={() => diary.toggle(s.id)} onOpen={() => onOpen(s.id)} />
+              onToggle={(part) => diary.toggle(s.id, part)} onOpen={() => onOpen(s.id)} />
           ))}
         </div>
 
         <Card className="mt-4 p-5">
           <div className="grid grid-cols-3 gap-2 text-center">
-            <Stat value={`${stats.completed}`} suffix={`/${stats.total}`} label="sessions" />
+            <Stat value={`${stats.completed}`} suffix={`/${stats.total}`} label="activities" />
             <Stat value={`${stats.rideMin}`} suffix=" min" label="ridden" />
             <Stat value={`${stats.percent}`} suffix="%" label="complete" />
           </div>
@@ -97,10 +99,16 @@ export function TodayView({ diary, today, onOpen, onGoPlan, onEditFtp }: {
           <button type="button" onClick={onGoPlan} className="mt-4 flex w-full items-center gap-3 rounded-2xl bg-amber-soft p-4 text-left ring-1 ring-amber-line">
             <AlertCircle className="shrink-0 text-amber-ink" size={22} />
             <span className="flex-1 text-sm text-amber-ink">
-              <strong>{missed.length} earlier {missed.length === 1 ? 'session is' : 'sessions are'} not ticked off.</strong> Did one anyway? Tick it in the plan. Missed one? No problem, just carry on.
+              <strong>{missed.length} earlier {missed.length === 1 ? 'activity is' : 'activities are'} not ticked off.</strong> Did one anyway? Tick it in the plan. Missed one? No problem, just carry on.
             </span>
             <ChevronRight className="shrink-0 text-amber-ink" size={20} />
           </button>
+        )}
+
+        {!homeScreen && (
+          <p className="mt-4 rounded-2xl bg-white p-4 text-sm text-ink/75 ring-1 ring-ink/10">
+            This browser keeps its own copy of the diary. For everything to stay in one place, open 90 Days from the home-screen icon. To move what is already saved here, use Export and Import in Settings.
+          </p>
         )}
       </div>
     </div>

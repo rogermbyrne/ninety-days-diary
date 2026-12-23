@@ -19,6 +19,11 @@ export interface StrengthExerciseLog {
 export interface Entry {
   completed: boolean
   completedAt?: string
+  /** Combined run + strength days. Absent on older saves until migration. */
+  runDone?: boolean
+  runDoneAt?: string
+  strengthDone?: boolean
+  strengthDoneAt?: string
   rideMin?: number
   avgWatts?: number
   avgHr?: number
@@ -27,6 +32,8 @@ export interface Entry {
   hipComfort?: Comfort
   ankleComfort?: Comfort
   notes?: string
+  runNotes?: string
+  strengthNotes?: string
   strength?: StrengthExerciseLog[]
 }
 
@@ -63,6 +70,13 @@ export interface AppData {
 export const STORAGE_KEY = 'ninety-days-v1'
 export const APP_ID = 'ninety-days'
 
+export interface KeyValueStore {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+  key(index: number): string | null
+  readonly length: number
+}
+
 export function emptyData(): AppData {
   return {
     version: 1,
@@ -82,6 +96,7 @@ const str = (v: unknown, max = 5000): string | undefined =>
   typeof v === 'string' ? v.slice(0, max) : undefined
 const comfort = (v: unknown): Comfort | undefined =>
   v === 1 || v === 2 || v === 3 || v === 4 || v === 5 ? v : undefined
+const flag = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined)
 
 function cleanStrength(raw: unknown): StrengthExerciseLog[] | undefined {
   if (!Array.isArray(raw)) return undefined
@@ -110,10 +125,16 @@ function cleanStrength(raw: unknown): StrengthExerciseLog[] | undefined {
 function cleanEntry(id: string, e: unknown): Entry {
   if (!e || typeof e !== 'object') throw new Error(`Entry "${id}" is not valid.`)
   const x = e as Record<string, unknown>
-  if (typeof x.completed !== 'boolean') throw new Error(`Entry "${id}" is missing its completed flag.`)
+  const session = SESSION_BY_ID[id]
+  const completedFlag = flag(x.completed)
+  const runFlag = flag(x.runDone)
+  const strengthFlag = flag(x.strengthDone)
+  if (completedFlag === undefined && runFlag === undefined && strengthFlag === undefined) {
+    throw new Error(`Entry "${id}" is missing its completed flag.`)
+  }
   const effort = x.runEffort
-  return {
-    completed: x.completed,
+  const entry: Entry = {
+    completed: completedFlag ?? false,
     completedAt: str(x.completedAt, 40),
     rideMin: num(x.rideMin, 600),
     avgWatts: num(x.avgWatts, 800),
@@ -123,8 +144,25 @@ function cleanEntry(id: string, e: unknown): Entry {
     hipComfort: comfort(x.hipComfort),
     ankleComfort: comfort(x.ankleComfort),
     notes: str(x.notes),
+    runNotes: str(x.runNotes),
+    strengthNotes: str(x.strengthNotes),
     strength: cleanStrength(x.strength),
   }
+
+  if (session?.kind === 'run-strength') {
+    // Older backups used one completed flag for the whole combined day.
+    const legacyDone = completedFlag === true
+    const runDone = runFlag ?? legacyDone
+    const strengthDone = strengthFlag ?? legacyDone
+    entry.runDone = runDone
+    entry.strengthDone = strengthDone
+    entry.runDoneAt = str(x.runDoneAt, 40) ?? (runDone ? entry.completedAt : undefined)
+    entry.strengthDoneAt = str(x.strengthDoneAt, 40) ?? (strengthDone ? entry.completedAt : undefined)
+    entry.completed = runDone && strengthDone
+    if (entry.completed && !entry.completedAt) entry.completedAt = entry.strengthDoneAt ?? entry.runDoneAt
+  }
+
+  return entry
 }
 
 function cleanReview(week: number, raw: unknown): WeeklyReview | undefined {
@@ -204,30 +242,83 @@ export function validateData(raw: unknown): AppData {
   }
 }
 
-export function loadData(): { data: AppData; error?: string } {
+export interface LoadResult {
+  data: AppData
+  error?: string
+  /** False when saved data exists but could not be read. Callers must not write over it. */
+  writable: boolean
+  raw?: string
+}
+
+function backupRaw(store: KeyValueStore, raw: string) {
+  try { store.setItem(`${STORAGE_KEY}-corrupt-${Date.now()}`, raw) } catch { /* the original key is still left in place */ }
+}
+
+export function loadData(store: KeyValueStore = localStorage): LoadResult {
+  let raw: string | null = null
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { data: emptyData() }
-    return { data: validateData(JSON.parse(raw)) }
+    raw = store.getItem(STORAGE_KEY)
+    if (!raw) return { data: emptyData(), writable: true }
+    return { data: validateData(JSON.parse(raw)), writable: true, raw }
   } catch (e) {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY)
-      if (raw) localStorage.setItem(`${STORAGE_KEY}-corrupt-${Date.now()}`, raw)
-    } catch { /* ignore */ }
-    return { data: emptyData(), error: `Saved data could not be read (${(e as Error).message}). A backup copy was kept.` }
+    if (raw) backupRaw(store, raw)
+    else {
+      try {
+        const again = store.getItem(STORAGE_KEY)
+        if (again) { raw = again; backupRaw(store, again) }
+      } catch { /* storage itself could not be read */ }
+    }
+    return {
+      data: emptyData(),
+      writable: false,
+      raw: raw ?? undefined,
+      error: `Saved data could not be read (${(e as Error).message}). Nothing was overwritten. A backup copy was kept.`,
+    }
   }
 }
 
-export function saveData(data: AppData): string | undefined {
+export function saveData(data: AppData, store: KeyValueStore = localStorage): string | undefined {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+    const json = JSON.stringify(data)
+    store.setItem(STORAGE_KEY, json)
+    if (store.getItem(STORAGE_KEY) !== json) {
+      return 'The diary could not confirm that save. The last change may not be stored. Export a backup in Settings.'
+    }
     return undefined
   } catch {
     return 'Could not save to this device. Private browsing or full storage can cause this. Export a backup in Settings.'
   }
 }
 
+/** Write migrated data only when the previous save was read successfully. */
+export function saveMigrated(loaded: LoadResult, store: KeyValueStore = localStorage): string | undefined {
+  if (!loaded.writable || !loaded.raw) return undefined
+  const next = JSON.stringify(loaded.data)
+  if (next === loaded.raw) return undefined
+  return saveData(loaded.data, store)
+}
+
+export function listCorruptBackups(store: KeyValueStore = localStorage): string[] {
+  const keys: string[] = []
+  try {
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i)
+      if (key?.startsWith(`${STORAGE_KEY}-corrupt-`)) keys.push(key)
+    }
+  } catch { /* ignore */ }
+  return keys.sort()
+}
+
 export function exportPayload(data: AppData): string {
   return JSON.stringify({ app: APP_ID, exportedAt: new Date().toISOString(), data }, null, 2)
 }
 
+export function isHomeScreenApp(): boolean {
+  try {
+    const nav = navigator as Navigator & { standalone?: boolean }
+    if (nav.standalone === true) return true
+    return window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches
+  } catch {
+    return false
+  }
+}

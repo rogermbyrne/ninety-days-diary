@@ -20,6 +20,11 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
       const last = root.pathname.split('/').pop() ?? ''
       root.pathname = last.includes('.') ? root.pathname.slice(0, root.pathname.lastIndexOf('/') + 1) : `${root.pathname}/`
     }
+    const hadController = !!navigator.serviceWorker.controller
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return
+      window.location.reload()
+    })
     navigator.serviceWorker.register(new URL('sw.js', root), { scope: root.pathname }).catch(() => undefined)
   })
 }

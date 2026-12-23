@@ -4,10 +4,10 @@ A mobile-first training diary (PWA) for Roger Byrne's 90-day winter training pro
 
 Live: https://rogermbyrne.github.io/ninety-days-diary/
 
-Week 1 starts Monday 21 December 2026. Each week is a Monday–Sunday checklist: easy runs, indoor rides with live watt targets from Working FTP (default 240 W), strength on Wednesday and Friday, and rest days. Missed or shortened sessions are never treated as failures.
+Week 1 starts Monday 21 December 2026. Each week is a Monday–Sunday checklist: easy runs, indoor rides with live watt targets from Working FTP (default 240 W), strength on Wednesday and Friday, and rest days. On a combined day the run and the strength session are ticked separately. Missed or shortened sessions are never treated as failures.
 
 - React + TypeScript + Vite + Tailwind CSS + Lucide + Recharts
-- Data is stored only in the browser (localStorage) on the device. No backend, no account, no tracking.
+- Data is stored only in the browser (localStorage) on the device. No backend, no account, no tracking. On iPhone, Safari, a link opened inside another app, and the home-screen app keep separate copies. Use the home-screen icon, and Export / Import in Settings to move a diary between them.
 - Working FTP is editable in Settings or from the header. Dec/Jan easy rides use 50–65%, February Z2 uses 60–70%, February Thursday tempo uses 75–80%, March tempo uses 75–85%. The opening 45-minute ride is 5 min warm-up, 35 min easy aerobic, 5 min cool-down.
 - Strength logger: barbell squats, Romanian deadlifts, reverse lunges and calf raises, 2–3 RIR, with last-used weights remembered. Optional upper-body push/pull exercises can be added.
 - Weekly review: body weight, soreness, energy, protein target 140–170 g, hip/ankle notes, and Mounjaro notes from 2 January 2027.

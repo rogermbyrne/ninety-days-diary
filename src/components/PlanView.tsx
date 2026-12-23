@@ -37,13 +37,13 @@ export function PlanView({ diary, today, onOpen }: { diary: Diary; today: string
           {week.number >= 11 && <Badge>Mar endurance build</Badge>}
           {week.partial && <Badge>Partial week to 20 Mar</Badge>}
         </div>
-        <p className="mt-3 text-sm text-ink/70">{st.completedSessions}/{st.plannedSessions} sessions ticked · {st.actualRideMin} of {st.plannedRideMin} ride minutes</p>
+        <p className="mt-3 text-sm text-ink/70">{st.completedSessions}/{st.plannedSessions} activities ticked · {st.actualRideMin} of {st.plannedRideMin} ride minutes</p>
       </div>
 
       <div className="mt-4 flex flex-col gap-3 pb-4">
         {week.sessions.map((s) => (
           <SessionCard key={s.id} session={s} data={diary.data} today={today} ftp={diary.data.workingFtp}
-            onToggle={() => diary.toggle(s.id)} onOpen={() => onOpen(s.id)} />
+            onToggle={(part) => diary.toggle(s.id, part)} onOpen={() => onOpen(s.id)} />
         ))}
       </div>
     </div>

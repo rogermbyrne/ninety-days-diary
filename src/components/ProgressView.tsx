@@ -63,8 +63,8 @@ export function ProgressView({ diary, today }: { diary: Diary; today: string }) 
       <p className="mt-1 text-ink/70">{st.completed === 0 ? 'Tick a session and this page will start to fill in.' : 'Look at the trend, not a single day.'}</p>
 
       <div className="mt-5 grid grid-cols-2 gap-3">
-        <StatTile Icon={Timer} value={`${st.completed}/${st.total}`} label="Sessions done" />
-        <StatTile Icon={Flame} value={`${st.streak}`} label="Sessions in a row" />
+        <StatTile Icon={Timer} value={`${st.completed}/${st.total}`} label="Activities done" />
+        <StatTile Icon={Flame} value={`${st.streak}`} label="Activities in a row" />
         <StatTile Icon={Timer} value={`${st.rideMin} min`} label="Cycling logged" />
         <StatTile Icon={Scale} value={`${st.latestWeight} kg`} label="Latest weight" />
       </div>
@@ -152,7 +152,7 @@ export function ProgressView({ diary, today }: { diary: Diary; today: string }) 
         </div>
       </Card>
 
-      <SectionTitle>Sessions completed per week</SectionTitle>
+      <SectionTitle>Activities completed per week</SectionTitle>
       <Card className="mb-4 p-3 pt-4">
         <div className="h-44 w-full">
           <ResponsiveContainer width="100%" height="100%">
@@ -160,7 +160,7 @@ export function ProgressView({ diary, today }: { diary: Diary; today: string }) 
               <CartesianGrid vertical={false} stroke="#D8EDE1" />
               <XAxis dataKey="week" tick={axis} interval={1} tickLine={false} />
               <YAxis tick={axis} allowDecimals={false} tickLine={false} axisLine={false} />
-              <Tooltip formatter={(v: number) => [`${v}`, 'Sessions']} cursor={{ fill: '#D8EDE155' }} />
+              <Tooltip formatter={(v: number) => [`${v}`, 'Activities']} cursor={{ fill: '#D8EDE155' }} />
               <Bar isAnimationActive={false} dataKey="done" name="Done" fill="#193D35" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>

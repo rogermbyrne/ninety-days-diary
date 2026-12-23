@@ -1,7 +1,8 @@
 import { Download, HardDrive, Info, RotateCcw, Share, Upload, User, Zap } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { allZones, formatWatts } from '../lib/zones'
-import { exportPayload, validateData, type AppData } from '../lib/storage'
+import { completedActivityCount } from '../lib/stats'
+import { exportPayload, isHomeScreenApp, validateData, type AppData } from '../lib/storage'
 import type { Diary } from '../lib/useDiary'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Card, SectionTitle } from './ui'
@@ -14,7 +15,8 @@ export function SettingsView({ diary, onToast, ftpFocus }: { diary: Diary; onToa
   const [confirmReset, setConfirmReset] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
-  const completedCount = Object.values(data.entries).filter((e) => e.completed).length
+  const completedCount = completedActivityCount(data)
+  const homeScreen = isHomeScreenApp()
   const zones = allZones(data.workingFtp)
 
   const doExport = () => {
@@ -97,7 +99,13 @@ export function SettingsView({ diary, onToast, ftpFocus }: { diary: Diary; onToa
           <HardDrive className="mt-0.5 shrink-0" size={18} />
           <p>Your diary is saved automatically <strong>on this device, in this browser</strong>. It is not uploaded anywhere. Export a backup now and then.</p>
         </div>
-        <p className="mt-3 text-sm text-ink/70">{completedCount} completed {completedCount === 1 ? 'session' : 'sessions'} saved{data.updatedAt ? `, last change ${new Date(data.updatedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}.</p>
+        <p className="mt-3 text-sm text-ink/70">{completedCount} completed {completedCount === 1 ? 'activity' : 'activities'} saved{data.updatedAt ? `, last change ${new Date(data.updatedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}.</p>
+        {!homeScreen && (
+          <p className="mt-3 text-sm text-ink/70">This browser keeps its own copy. Open the diary from the home-screen icon so ticks stay in one place. Export and Import move a copy between them.</p>
+        )}
+        {diary.blocked && (
+          <p className="mt-3 rounded-xl bg-amber-soft p-3 text-sm text-amber-ink">The saved diary could not be read, so changes are not being written over it. Download the saved copy from the message at the top, or import a backup.</p>
+        )}
         <div className="mt-4 flex flex-col gap-2">
           <button type="button" onClick={doExport} className="flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-forest font-semibold text-white">
             <Download size={18} /> Export backup (JSON)
@@ -124,7 +132,7 @@ export function SettingsView({ diary, onToast, ftpFocus }: { diary: Diary; onToa
       {pendingImport && (
         <ConfirmDialog
           title="Replace your diary?"
-          message={`This backup has ${Object.values(pendingImport.entries).filter((e) => e.completed).length} completed sessions. Importing will replace everything currently saved on this device.`}
+          message={`This backup has ${completedActivityCount(pendingImport)} completed activities. Importing will replace everything currently saved on this device.`}
           confirmLabel="Yes, import backup"
           onConfirm={() => { diary.replaceAll(pendingImport); setName(pendingImport.displayName); setFtp(String(pendingImport.workingFtp)); setPendingImport(null); onToast('Backup imported') }}
           onCancel={() => setPendingImport(null)}

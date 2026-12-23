@@ -33,7 +33,14 @@ export default function App() {
         {diary.error && (
           <div role="alert" className="pt-safe sticky top-0 z-20 flex items-start gap-2 bg-amber-soft p-3 text-sm text-amber-ink">
             <AlertTriangle size={18} className="mt-0.5 shrink-0" />
-            <span className="flex-1">{diary.error}</span>
+            <div className="flex-1">
+              <p>{diary.error}</p>
+              {diary.blocked && (
+                <button type="button" onClick={() => diary.downloadRescue()} className="mt-2 min-h-[40px] rounded-xl bg-white px-3 text-sm font-semibold text-forest">
+                  Download the saved copy
+                </button>
+              )}
+            </div>
             <button type="button" aria-label="Dismiss" onClick={() => diary.setError(undefined)} className="-m-2 p-2"><X size={18} /></button>
           </div>
         )}
